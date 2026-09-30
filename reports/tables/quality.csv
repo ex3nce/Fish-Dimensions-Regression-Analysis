@@ -1,0 +1,8 @@
+﻿field,dtype,missing,unique,infinite
+Species,object,0,7,0
+Weight,float64,0,101,0
+Length1,float64,0,116,0
+Length2,float64,0,93,0
+Length3,float64,0,124,0
+Height,float64,0,154,0
+Width,float64,0,152,0

@@ -1,0 +1,35 @@
+{
+  "raw_rows": 159,
+  "quarantine_rows": [
+    40
+  ],
+  "train_rows": 111,
+  "split_counts": {
+    "train": 111,
+    "validation": 24,
+    "test": 23
+  },
+  "sha256": "8dada2c9e9af1034667670120f6782fa9500320cc85461095554ac7e3aabbe0e",
+  "figures": [
+    "01-weight-distribution.png",
+    "02-species.png",
+    "03-pairplot.png",
+    "04-correlations.png",
+    "05-quality.png",
+    "06-outliers.png",
+    "07-volume-hypothesis.png",
+    "08-proportions.png"
+  ],
+  "h1_delta": 0.030220412361712023,
+  "h1_ci": [
+    0.00023060099100182582,
+    0.06837406334512532
+  ],
+  "h2_delta": 0.1345,
+  "h2_ci": [
+    0.12399999999999994,
+    0.14399999999999996
+  ],
+  "seed": 42,
+  "test_opened": false
+}

@@ -85,8 +85,10 @@ def near_groups(df, tolerance=0.1):
     return pd.Series({i: find(i) for i in df.index}, name="group_id"), pd.DataFrame(pairs, columns=["row_a", "row_b", "max_delta_cm", "exact_geometry"])
 
 
-def split_groups(df, seed=42, tolerance=0.1):
+def split_groups(df, seed=42, tolerance=0.1, validation_fraction=0.15, test_fraction=0.15):
     """Стратификация по виду на уровне групп, без использования массы."""
+    if not (0 < validation_fraction < 1 and 0 < test_fraction < 1 and validation_fraction + test_fraction < 1):
+        raise ValueError("Неверные доли разбиения")
     groups, pairs = near_groups(df, tolerance)
     rng = np.random.default_rng(seed)
     manifest = pd.DataFrame({"row_id": df.index, "Species": df.Species.to_numpy(), "group_id": groups.to_numpy()})
@@ -97,8 +99,10 @@ def split_groups(df, seed=42, tolerance=0.1):
             raise ValueError("Недостаточно независимых групп для трёх частей")
         rng.shuffle(ids)
         # Фиксированные доли приблизительны: минимум одна группа в val и test.
-        n_test = max(1, int(round(len(ids) * 0.15)))
-        n_val = max(1, int(round(len(ids) * 0.15)))
+        n_test = max(1, int(round(len(ids) * test_fraction)))
+        n_val = max(1, int(round(len(ids) * validation_fraction)))
+        if n_test + n_val >= len(ids):
+            raise ValueError("После выделения validation/test не осталось обучающих групп")
         for label, selected in [("test", ids[:n_test]), ("validation", ids[n_test:n_test+n_val]), ("train", ids[n_test+n_val:])]:
             manifest.loc[manifest.group_id.isin(selected), "split"] = label
     assert not (manifest["split"] == "").any()
