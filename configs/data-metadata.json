@@ -1,0 +1,6 @@
+{
+  "source": "assets/data/Fish.csv",
+  "upstream_commit": "1f65547b63c3043e2dcfff0c6435afa993331d4e",
+  "units": {"Species": null, "Weight": "g", "Length1": "cm", "Length2": "cm", "Length3": "cm", "Height": "cm", "Width": "cm"},
+  "unit_evidence": "README.md исходного коммита и подписи интерфейса pages/predictions.py. Первичный протокол измерения недоступен."
+}

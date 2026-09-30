@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "description": "Контракт конкретного учебного Fish Market, не универсальные пределы для всех рыб. Верхние границы — консервативные инженерные ограничения; менять только с обоснованием и новой версией схемы.",
+  "columns": {
+    "Species": {"type": "category", "unit": null, "nullable": false, "values": ["Bream", "Roach", "Whitefish", "Parkki", "Perch", "Pike", "Smelt"]},
+    "Weight": {"type": "number", "unit": "g", "nullable": false, "min_exclusive": 0, "max": 2000},
+    "Length1": {"type": "number", "unit": "cm", "nullable": false, "min_exclusive": 0, "max": 100},
+    "Length2": {"type": "number", "unit": "cm", "nullable": false, "min_exclusive": 0, "max": 100},
+    "Length3": {"type": "number", "unit": "cm", "nullable": false, "min_exclusive": 0, "max": 100},
+    "Height": {"type": "number", "unit": "cm", "nullable": false, "min_exclusive": 0, "max": 30},
+    "Width": {"type": "number", "unit": "cm", "nullable": false, "min_exclusive": 0, "max": 20}
+  },
+  "relations": ["Length1 <= Length2 <= Length3", "Height < Length3", "Width < Length3"],
+  "relation_status": "Инженерные правила согласованности для этого набора; точный анатомический протокол измерения не восстановлен. Нарушения требуют проверки источника."
+}
