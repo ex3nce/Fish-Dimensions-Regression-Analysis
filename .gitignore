@@ -104,3 +104,9 @@ venv.bak/
 
 # mypy
 .mypy_cache/
+
+# Laboratory runtime artifacts
+runs/
+tmp/
+.jupyter/
+.mplconfig/
