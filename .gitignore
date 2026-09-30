@@ -110,3 +110,4 @@ runs/
 tmp/
 .jupyter/
 .mplconfig/
+pytest-cache-files-*/

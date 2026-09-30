@@ -1,3 +1,121 @@
+# FishGrow — лабораторная №1 (EDA + дополнительная часть)
+
+Владислав Р., группа 22205. Ветка `lab/01-eda`.
+Исходный коммит: `1f65547b63c3043e2dcfff0c6435afa993331d4e`.
+
+Начать просмотр: **reports/lab01-report.html** (двойной щелчок, работает без сети).
+Подготовка к защите: **reports/defense-guide.html** или **reports/defense-guide.md**. Блокнот: **notebooks/01-eda.ipynb**.
+Главные команды выполняются из корня FishGrow, а не из родительской папки с PDF.
+
+## Быстрый запуск на этом компьютере
+
+Окружение `.venv` уже установлено. Активация не требуется:
+
+```powershell
+cd "D:\Владик\Учеба\Введение в ИИ\FishGrow"
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m src.eda
+.\.venv\Scripts\python.exe scripts/execute_notebook.py
+```
+
+Первая команда проверяет контракты и отсутствие утечки. Вторая пересоздаёт графики,
+таблицы, Markdown и автономный HTML. Третья выполняет все ячейки в новом ядре и сохраняет
+блокнот с результатами. На первом запуске возможна задержка из-за импорта библиотек и шрифтов.
+
+Исходное приложение:
+
+```powershell
+.\.venv\Scripts\python.exe run.py
+```
+
+Открыть `http://127.0.0.1:8050/`, затем Predictions. Остановить сервер: Ctrl+C.
+Запускается run.py, app.py отдельно не нужен.
+
+Jupyter для просмотра и ручного Restart Kernel → Run All:
+
+```powershell
+.\.venv\Scripts\python.exe -m notebook notebooks/01-eda.ipynb --ip=127.0.0.1
+```
+
+Выбрать Python 3. Если отображается не то окружение, установить локальный kernelspec:
+
+```powershell
+.\.venv\Scripts\python.exe -m ipykernel install --prefix .venv --name python3 --display-name "FishGrow Python 3.12"
+```
+
+Командный запуск `scripts/execute_notebook.py` всегда использует текущий Python из .venv.
+Также есть `Run-demo.cmd` с выбором действия и `Show-report.cmd` для HTML.
+
+## Чистое окружение
+
+Проверено на Windows x64, Python 3.12.14. При наличии Python 3.12:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-course-lock.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts/execute_notebook.py
+```
+
+Точные версии всех установленных пакетов сохранены в requirements-course-lock.txt;
+прямые зависимости — requirements-course.txt. pip freeze фиксирует версии, но не хеши пакетов.
+Старые Pipfile/Pipfile.lock сохранены: они требуют Python 3.7. Точное исходное окружение
+не воспроизведено; ограничения и ошибка старой numpy описаны в reports/baseline.md.
+Python-код исходного приложения для запуска менять не потребовалось.
+
+## Результаты и структура
+
+- reports/lab01-report.md — полный отчёт и паспорт данных;
+- reports/lab01-report.html — автоматически созданный HTML со встроенными графиками;
+- reports/figures/ — восемь фигур с единицами и подписями;
+- reports/tables/ — качество, разбиение, пороги, аномалии и гипотезы;
+- configs/data-schema.json — формальный контракт типов, единиц, диапазонов и отношений;
+- configs/data-metadata.json — сведения об единицах из источника;
+- configs/experiment.json — seed, пороги и параметры анализа;
+- src/data_checks.py — повторно используемые проверки и группировка;
+- src/eda.py — вычисления и автоматическая сборка отчёта;
+- tests/test_data_checks.py — быстрые проверки, включая изменение единиц и диапазонов;
+- reports/baseline-result.json — фактическая проверка исходного приложения;
+- reports/notebook-verification.json — исполнение в новом ядре;
+- reports/decisions.md — журнал решений;
+- reports/ai-usage.md — документирование применения Codex;
+- reports/pull-request-draft.md — черновик описания запроса на слияние;
+- reports/defense-guide.md — объяснения кода, результатов и контрольных вопросов.
+
+159 исходных строк; row_id=40 с Weight=0 помещён в карантин. Осталось 158 строк:
+111 train, 24 validation, 23 test. Близкие геометрии объединены без использования массы.
+Все исследовательские графики, IQR/MAD и гипотезы используют только train.
+Test не открыт. Собственная регрессионная модель не обучалась — это лабораторная EDA.
+
+Источник CSV: assets/data/Fish.csv, SHA256
+`8dada2c9e9af1034667670120f6782fa9500320cc85461095554ac7e3aabbe0e`.
+Смысл полей и ограничения лицензии — data/README.md. Исходный CSV не изменён.
+
+## Сдача и Git
+
+Локальная ветка создана и содержит настоящие коммиты по этапам. Для просмотра:
+
+```powershell
+git branch --show-current
+git log --oneline master..lab/01-eda
+```
+
+Личный удалённый репозиторий, Pull Request и независимое рецензирование пока отсутствуют.
+Очная демонстрация не означает автоматического выполнения этих требований инструкции.
+Чтобы оформить PR, создать пустой личный репозиторий и использовать его как origin,
+сохранив исходный адрес в upstream. Не отправлять лабораторную в чужой исходный origin.
+Инструкция и подготовленный текст — reports/pull-request-draft.md.
+
+## Использование ИИ
+
+Codex подготовил новый анализ, тесты и документы по явному запросу автора. Код проверен
+выполнением, тестами, браузером и просмотром графиков. Принятые/отклонённые предложения
+и ограничения изложены в reports/ai-usage.md. Автор должен разобрать решение перед защитой.
+
+---
+
+# Исходное описание проекта (сохранено)
+
 # Fish Dimensions Regression Analysis
 
 ### Introduction
