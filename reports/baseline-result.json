@@ -1,0 +1,15 @@
+{
+  "upstream_commit": "1f65547b63c3043e2dcfff0c6435afa993331d4e",
+  "python": "3.12.14",
+  "dash": "2.18.2",
+  "command": ".\\.venv\\Scripts\\python.exe run.py",
+  "local_url": "http://127.0.0.1:8050/",
+  "home_browser": "Главная страница Looking into Linear Regression отобразилась",
+  "predictions_browser": "Пять ползунков, подписи cm и итоговая масса в grams отобразились",
+  "default_prediction_grams": 147.33,
+  "after_length1_20_to_25_grams": 252.25,
+  "browser_callback_verified": true,
+  "upstream_python_files_changed": false,
+  "exact_python37_lock_reproduced": false,
+  "note": "Проверка интерфейса исходного приложения. Его модель обучена на всем файле и не используется для EDA или честной тестовой оценки."
+}

@@ -1,3 +1,76 @@
+# FishGrow — лабораторная №1 (EDA + дополнительная часть)
+
+Владислав Розмарицын, группа 22205. Ветка `lab/01-eda`.
+Исходный коммит: `1f65547b63c3043e2dcfff0c6435afa993331d4e`.
+
+Отчёт: **reports/lab01-report.html** 
+Блокнот: **notebooks/01-eda.ipynb**.
+
+## Быстрый запуск
+
+```powershell
+cd "D:\Влад\Учеба\Введение в ИИ\FishGrow"
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m src.eda
+.\.venv\Scripts\python.exe scripts/execute_notebook.py
+```
+
+Первая команда проверяет данные по схеме и отсутствие утечки. 
+Вторая пересоздаёт графики, таблицы, Markdown и автономный HTML. 
+Третья выполняет все ячейки в новом ядре и сохраняет блокнот с результатами. 
+
+Исходное приложение:
+
+```powershell
+.\.venv\Scripts\python.exe run.py
+```
+
+`http://127.0.0.1:8050/`
+
+Jupyter для просмотра и ручного Restart Kernel → Run All:
+
+```powershell
+.\.venv\Scripts\python.exe -m notebook notebooks/01-eda.ipynb --ip=127.0.0.1
+```
+
+## Результаты и структура
+
+- reports/lab01-report.md — полный отчёт и паспорт данных;
+- reports/lab01-report.html — автоматически созданный HTML со встроенными графиками;
+- reports/figures/ — восемь фигур с единицами и подписями;
+- reports/tables/split-manifest.csv — распределение строк между выборками;
+- configs/data-schema.json — схема проверки данных: типы, единицы, диапазоны и отношения;
+- configs/data-metadata.json — сведения об единицах из источника;
+- configs/experiment.json — seed, пороги и параметры анализа;
+- src/data_checks.py — повторно используемые проверки и группировка;
+- src/eda.py — вычисления и автоматическая сборка отчёта;
+- tests/test_data_checks.py — быстрые проверки, включая изменение единиц и диапазонов;
+- reports/baseline-result.json — фактическая проверка исходного приложения;
+- reports/verification.md — сводка проверок;
+- reports/pull-request-draft.md — черновик описания запроса на слияние;
+- reports/defense-guide.html — подготовка к защите.
+
+159 исходных строк; row_id=40 с Weight=0 помещён в карантин. Осталось 158 строк:
+111 train, 24 validation, 23 test. Близкие геометрии объединены без использования массы.
+Все исследовательские графики, IQR/MAD и гипотезы используют только train.
+Test не открыт. Собственная регрессионная модель не обучалась — это лабораторная EDA.
+
+Источник CSV: assets/data/Fish.csv, SHA256
+`8dada2c9e9af1034667670120f6782fa9500320cc85461095554ac7e3aabbe0e`.
+Смысл полей и ограничения лицензии — data/README.md. Исходный CSV не изменён.
+
+## Сдача и Git
+
+Локальная ветка создана и содержит настоящие коммиты по этапам. Для просмотра:
+
+```powershell
+git branch --show-current
+git log --oneline master..lab/01-eda
+```
+---
+
+# Исходное описание проекта (сохранено)
+
 # Fish Dimensions Regression Analysis
 
 ### Introduction

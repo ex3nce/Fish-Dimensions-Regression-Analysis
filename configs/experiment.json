@@ -1,0 +1,12 @@
+{
+  "seed": 42,
+  "train_fraction": 0.70,
+  "validation_fraction": 0.15,
+  "test_fraction": 0.15,
+  "near_duplicate_tolerance_cm": 0.1,
+  "mad_threshold": 3.5,
+  "iqr_multiplier": 1.5,
+  "bootstrap_repeats": 1000,
+  "rare_species_count": 10,
+  "test_policy": "Тест закрыт до будущей финальной оценки модели; никаких графиков или целевых статистик теста."
+}
