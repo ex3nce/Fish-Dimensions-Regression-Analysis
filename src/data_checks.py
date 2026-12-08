@@ -1,4 +1,4 @@
-"""Формальный контракт, диагностика качества и группировка измерений."""
+"""Схема проверки данных, диагностика качества и группировка измерений."""
 from pathlib import Path
 import json
 import numpy as np
@@ -13,8 +13,7 @@ def load_json(name):
     return json.loads((ROOT / "configs" / name).read_text(encoding="utf-8"))
 
 
-def validate_contract(df, metadata=None, schema=None):
-    """Возвращает нарушения; никогда не исправляет значения молча."""
+def validate_data_schema(df, metadata=None, schema=None):
     schema = schema or load_json("data-schema.json")
     metadata = metadata or load_json("data-metadata.json")
     errors = []
@@ -58,7 +57,7 @@ def quality_table(df):
 def near_groups(df, tolerance=0.1):
     """Компоненты связности по виду и размерам. Weight не используется.
 
-    Пара подозрительна, если ВСЕ пять размеров отличаются не более tolerance cm.
+    Пара подозрительна, если ВСЕ пять размеров отличаются не более 0.1 cm.
     Транзитивные компоненты держим в одной части для защиты от дублей.
     Это консервативная группа, не доказательство одинаковой рыбы.
     """

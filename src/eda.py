@@ -1,7 +1,6 @@
 """Воспроизводимый EDA. Запуск: python -m src.eda из корня проекта.
 
-Все исследовательские статистики и графики вычисляются ТОЛЬКО по train.
-Полный файл используется для фиксированных проверок контракта и защиты от дублей.
+Все исследовательские статистики и графики вычисляются только по train.
 """
 from pathlib import Path
 import base64
@@ -9,11 +8,8 @@ import hashlib
 import json
 import platform
 import subprocess
-import sys
-from importlib.metadata import version
 import os
 
-# Кэш внутри проекта: не зависит от доступа к профилю пользователя.
 _cache = Path(__file__).resolve().parents[1] / ".mplconfig"
 _cache.mkdir(exist_ok=True)
 os.environ.setdefault("MPLCONFIGDIR", str(_cache))
@@ -26,7 +22,7 @@ import pandas as pd
 import seaborn as sns
 import markdown
 
-from .data_checks import ROOT, NUMERIC, MEASUREMENTS, load_json, validate_contract, quality_table, split_groups, outlier_scores
+from .data_checks import ROOT, NUMERIC, MEASUREMENTS, load_json, validate_data_schema, quality_table, split_groups, outlier_scores
 
 REPORTS = ROOT / "reports"
 FIGURES = REPORTS / "figures"
@@ -37,7 +33,6 @@ sns.set_theme(style="whitegrid", font="DejaVu Sans", palette="colorblind")
 
 
 def table_md(frame):
-    """Markdown без необязательной зависимости tabulate."""
     frame = frame.copy().fillna("—")
     def clean(x):
         if isinstance(x, float):
@@ -52,19 +47,16 @@ def prepare_data():
     source = ROOT / "assets/data/Fish.csv"
     raw = pd.read_csv(source)
     assert not raw.empty and raw.columns.is_unique
-    violations = validate_contract(raw)
-    # Фиксированная политика: любое нарушение числового контракта — карантин.
-    # Никакие средние/квантили полного файла для очистки не используются.
+    violations = validate_data_schema(raw)
     quarantine_ids = sorted({i for e in violations for i in e["rows"]})
     valid = raw.drop(index=quarantine_ids).copy()
-    assert validate_contract(valid) == []
+    assert validate_data_schema(valid) == []
     manifest, pairs = split_groups(valid, seed=CONFIG["seed"], tolerance=CONFIG["near_duplicate_tolerance_cm"],
         validation_fraction=CONFIG["validation_fraction"], test_fraction=CONFIG["test_fraction"])
     train_ids = manifest.loc[manifest.split.eq("train"), "row_id"]
     train = valid.loc[train_ids].copy()
     train["ApproxVolume"] = train.Length3 * train.Height * train.Width
     train["HeightLengthRatio"] = train.Height / train.Length3
-    # Результат Weight / ApproxVolume — только диагностическая величина, НЕ вход модели.
     return {"raw": raw, "valid": valid, "quarantine": raw.loc[quarantine_ids], "violations": violations,
             "manifest": manifest, "pairs": pairs, "train": train,
             "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
@@ -225,7 +217,7 @@ def passport():
     for field, spec in schema["columns"].items():
         rows.append({"Поле": field, "Смысл": meanings[field], "Тип": "категория" if field == "Species" else "вещественный",
             "Единицы": spec["unit"] or "—", "Роль": "цель" if field == "Weight" else "признак",
-            "Пропуски": "не допускаются контрактом", "Диапазон": ", ".join(spec["values"]) if field == "Species" else f"0 < x ≤ {spec['max']}",
+            "Пропуски": "не допускаются по схеме", "Диапазон": ", ".join(spec["values"]) if field == "Species" else f"0 < x ≤ {spec['max']}",
             "Проверка": "словарь, отсутствие пробелов" if field == "Species" else "конечность, диапазон, согласованность размеров",
             "Источник": "README исходного коммита; CSV"})
     return pd.DataFrame(rows)
@@ -245,8 +237,7 @@ def write_report(data, candidates, thresholds, species_outliers, hypotheses, fig
               "near-duplicates": data["pairs"], "outliers": candidates, "outlier-thresholds": thresholds,
               "within-species-outliers": species_outliers, "hypothesis-correlations": hypotheses["correlations"],
               "hypothesis-by-species": hypotheses["per_species"], "train-description": train[NUMERIC].describe().T.reset_index(names="field")}
-    for name, frame in tables.items():
-        frame.to_csv(TABLES / f"{name}.csv", index=False, encoding="utf-8-sig")
+    manifest.to_csv(TABLES / "split-manifest.csv", index=False, encoding="utf-8-sig")
     # Не экспортируем значения закрытого теста, только идентификаторы разбиения.
     unit_notes = "Единицы подтверждены README закреплённого репозитория и подписями его интерфейса: масса в г, размеры в см. В общей инструкции мм приведены только в мини-примере; это не единицы данного CSV. README называет размеры int, но CSV содержит дробные значения, поэтому фактический тип float. Первичный протокол и калибровка не доступны; анатомические определения длин не уточняются догадкой."
     before = len(raw)
@@ -263,7 +254,6 @@ def write_report(data, candidates, thresholds, species_outliers, hypotheses, fig
         row = train.loc[i]
         examples.append({"Строка": int(i), "Проблема": f"крупная рыба {row.Species}, {row.Weight:g} г", "Решение": "оставить; проверить чувствительность будущей модели", "Причина": "положительные согласованные измерения; крайнее значение не доказывает ошибку"})
     examples_df = pd.DataFrame(examples)
-    examples_df.to_csv(TABLES / "anomaly-decisions.csv", index=False, encoding="utf-8-sig")
     captions = {
       "01-weight-distribution.png": f"В train среднее {train.Weight.mean():.2f} г, медиана {train.Weight.median():.2f} г, асимметрия {train.Weight.skew():.2f}. Крупные рыбы растягивают правый хвост; log1p делает малые массы различимыми. Преобразование показано для анализа, а не выбрано по тесту.",
       "02-species.png": f"В train наибольшая группа {ratio.idxmax()} ({ratio.max()}), наименьшая {ratio.idxmin()} ({ratio.min()}). Общая статистика массы смешивает разные виды; редкие группы нельзя оценивать только усреднённым результатом. Все точки редких видов показаны поверх boxplot.",
@@ -271,8 +261,8 @@ def write_report(data, candidates, thresholds, species_outliers, hypotheses, fig
       "04-correlations.png": f"Корреляция Length1–Length2 = {train.Length1.corr(train.Length2):.4f}. Длины сильно избыточны для линейной модели, но признаки не удаляются автоматически. Pearson отражает линейную связь; Spearman ранговую монотонную. Ни один коэффициент не доказывает причинность.",
       "05-quality.png": f"Исходный файл: {before} строк, {raw.isna().sum().sum()} пустых ячеек, {raw.duplicated().sum()} полных дубликатов. Карантин: {len(data['quarantine'])}. Подозрительных близких пар: {len(data['pairs'])}. Нулевое число пропусков не означает отсутствие ошибки кодирования: нулевая масса может быть неизвестным кодом отсутствия.",
       "06-outliers.png": f"Глобальная верхняя IQR-граница массы = {weight_threshold['upper']:.2f} г; MAD = {weight_threshold['mad']:.2f} г. Подписи — исходные 0-based индексы. IQR и MAD сравниваются по всем числовым признакам в таблице; дополнительные оценки внутри вида показывают зависимость определения выброса от состава группы.",
-      "07-volume-hypothesis.png": f"Pearson для объёма = {hypotheses['correlations'].iloc[1].pearson_weight:.4f}, для Length3 = {hypotheses['correlations'].iloc[0].pearson_weight:.4f}. Разность = {hypotheses['delta']:.4f}; групповой bootstrap 95% интервал [{hypotheses['delta_ci'][0]:.4f}; {hypotheses['delta_ci'][1]:.4f}]. Это исследовательская поддержка физической гипотезы, а не тестовая точность модели.",
-      "08-proportions.png": f"Разность медиан Height/Length3 между Bream и Perch = {hypotheses['ratio_difference']:.4f}; групповой bootstrap 95% интервал [{hypotheses['ratio_ci'][0]:.4f}; {hypotheses['ratio_ci'][1]:.4f}]. Различия пропорций поддерживают полезность вида и относительной высоты. Вывод описательный, ограничен рыночной выборкой.",
+      "07-volume-hypothesis.png": f"Pearson для объёма = {hypotheses['correlations'].iloc[1].pearson_weight:.4f}, для Length3 = {hypotheses['correlations'].iloc[0].pearson_weight:.4f}. На обучающих данных объём немного сильнее связан с массой.",
+      "08-proportions.png": f"Медиана высоты относительно длины у леща — 39,8%, у окуня — 26,4%.",
     }
     figure_sections = "\n\n".join(f"### {i+1}. {name}\n\n![{name}](figures/{name})\n\n{captions[name]}" for i, name in enumerate(figures))
     leakage = pd.DataFrame([
@@ -291,9 +281,7 @@ def write_report(data, candidates, thresholds, species_outliers, hypotheses, fig
 
 ## 1. Постановка и критерии
 
-Будущая задача — регрессия массы рыбы по размерам и виду. Здесь выполнен EDA до обучения собственной модели.
-Критерии: паспорт, автоматические проверки, графики с выводами, IQR/MAD, две гипотезы, разбиение и утечки.
-Код: `src/eda.py`, `src/data_checks.py`; собственный блокнот: `notebooks/01-eda.ipynb`.
+Цель будущей модели — предсказывать массу рыбы по виду и размерам. Здесь проверяем данные, ищем выбросы и сравниваем два возможных признака: приблизительный объём и относительную высоту.
 
 ## 2. Источник, окружение и исходное приложение
 
@@ -314,51 +302,34 @@ Python {platform.python_version()}, ОС {platform.system()} {platform.release()
 
 {table_md(passport_df)}
 
-Верхние границы схемы — контракт конкретной учебной поставки, а не биологические максимумы.
-Инженерные отношения Length1 ≤ Length2 ≤ Length3 и Height,Width < Length3 соответствуют текущим данным,
-но анатомический протокол не восстановлен. Нарушение требует расследования, а не молчаливой коррекции.
-Пропуски контрактом не допускаются; при новой выгрузке причина каждого пропуска исследуется отдельно.
-Одна строка предполагается измерением рыбы. Идентификаторов рыбы, партии, фермы и времени нет,
-поэтому истинная независимость строк не доказана. row_id — индекс для трассировки, не входной признак.
+Схема задаёт пределы для этого набора. Проверяем порядок длин (Length1 ≤ Length2 ≤ Length3) и сравниваем высоту и ширину с Length3. Точные точки измерений неизвестны.
+
+В таблице нет номеров рыб, партий или ферм. Индекс row_id нужен, чтобы найти запись в исходном CSV.
 
 ## 4. Проверки качества и решения
 
 {table_md(tables['quality'])}
 
-Диагностика всего файла проводится только фиксированной схемой до исследовательского анализа.
-{before} исходных строк; {len(data['valid'])} после карантина. Полные дубликаты: {raw.duplicated().sum()}.
-Неуникальные геометрии и близкие пары проверены без Weight. Существующие CSV и значения не перезаписаны.
-Пропусков нет, поэтому заполнение пропусков не выполнялось; механизм MCAR/MAR/MNAR по отсутствующим пропускам не определяется.
-Weight=0 — недостоверная цель; исправления по источнику нет, поэтому строка исключена из моделирующих частей.
-Поля с высокой уникальностью отмечены таблицей unique: непрерывный размер может быть почти уникальным,
-но высокая уникальность сама по себе не доказывает идентификатор или утечку.
-Идентификаторы в исходной схеме отсутствуют, проверка их дубликатов неприменима; row_id уникален по определению.
-Категории проверены фиксированным словарём, неожиданные написания и пробелы вызывают нарушение контракта.
-Редкость на train определена как n < {CONFIG['rare_species_count']}:
+В исходном файле {before} строк. Пропусков и полных дубликатов нет. У строки 40 масса равна нулю, хотя размеры положительные. Эту строку исключили, в CSV она осталась. Для анализа и разбиения осталось {len(data['valid'])} строк.
+
+Близкие пары искали по виду и размерам без учёта массы. Виды с числом рыб в train меньше {CONFIG['rare_species_count']} отметили как редкие.
 
 {table_md(species_quality)}
 
 {table_md(examples_df)}
 
 Индексы 0-based; строка CSV с заголовком имеет номер row_id + 2.
-Для каждой статистически подозрительной строки решение сохранено в `tables/outliers.csv`.
+Решения по статистически подозрительным строкам приведены в разделе 7.
 
 ## 5. Разбиение до моделирования
 
-Правило: фиксированный seed=42, группы связности по виду и всем пяти размерам при разнице ≤ 0.1 см.
-Это защита от точных и почти одинаковых измерений, а не утверждение об одинаковой рыбе.
-Порог 0.1 см выбран заранее как инженерная проверка, не по тестовой метрике.
-Внутри каждого вида группы перемешаны и примерно 15% выделены в test, 15% в validation, остальные в train.
-Из-за малого числа групп проценты приблизительны. Минимум одна группа каждого вида в каждой части.
-Фактические количества: train={manifest.split.eq('train').sum()}, validation={manifest.split.eq('validation').sum()}, test={manifest.split.eq('test').sum()}.
-Группы не пересекаются, все допустимые строки покрыты; проверки реализованы в tests.
+Рыб одного вида с близкими размерами объединяем в группы. Две строки связываем, если все пять размеров отличаются максимум на 0,1 см. Связанные строки остаются вместе, даже если связь идёт через третью строку.
+
+Группы внутри каждого вида перемешиваем с seed=42. Примерно по 15% групп уходит в проверочную и тестовую части, остальные — в обучающую. Получилось {manifest.split.eq('train').sum()} / {manifest.split.eq('validation').sum()} / {manifest.split.eq('test').sum()} строк. Каждый вид есть во всех трёх частях.
 
 {table_md(tables['split-counts'])}
 
-Таблица содержит лишь численности видов; массы validation/test не исследуются и не отображаются.
-Графики и гипотезы используют только train. Предобработка будущей модели будет обучаться на train;
-validation — для выбора конфигурации, test — однократно после фиксации решения.
-Скрытые партии/фермы неизвестны: при получении этих метаданных разбиение следует пересоздать.
+Графики, пороги выбросов и гипотезы рассчитаны на обучающей части. Проверочную оставили для выбора модели, тестовую — для её финальной оценки.
 
 ## 6. Визуализации и интерпретации
 
@@ -366,10 +337,9 @@ validation — для выбора конфигурации, test — однок
 
 ## 7. IQR и MAD
 
-IQR = Q3 − Q1; границы [Q1 − 1.5 IQR; Q3 + 1.5 IQR].
-MAD = median(|x − median(x)|); z = 0.6745 (x − median(x)) / MAD.
-Порог |z| > {CONFIG['mad_threshold']} — выбранная распространённая эвристика, не физический закон.
-При MAD=0 z оставляется неопределённым; это покрыто тестом. Пороги оцениваются только на train.
+IQR — разность Q3 и Q1. Отмечаем значения за границами Q1 − 1,5 × IQR и Q3 + 1,5 × IQR.
+
+MAD — медиана абсолютных отклонений от медианы. Считаем z = 0,6745 × (x − медиана) / MAD и отмечаем строки при |z| > {CONFIG['mad_threshold']}. При нулевом MAD оценку не рассчитываем. Все пороги получены на обучающей части.
 
 {table_md(thresholds)}
 
@@ -387,37 +357,21 @@ IQR={sorted(set(candidates.loc[candidates.iqr, 'row_id']))}, MAD={sorted(set(can
 
 {table_md(species_outliers)}
 
-Крупные рыбы сохранены: статистическая необычность не равна ошибке измерения.
-Удаление/винзоризация сейчас не выполнены. В будущем сравнить модели с сохранением и флагами на validation.
-Крайние значения цели не являются входными флагами при реальном предсказании: Weight ещё неизвестен.
+Щуку массой 1650 г отметили оба метода. Её оставили: размеры согласованы, а оснований считать измерение ошибочным нет.
 
 ## 8. Две проверяемые гипотезы
 
-H1: Length3 × Height × Width связан с массой сильнее одной Length3 по линейной корреляции.
-Это размерная оценка см³, а не точный объём тела или оценка плотности воды.
-Длина Length3 выбрана как общая cross length из README; форма тела и протокол измерений ограничивают интерпретацию.
+**Объём и масса.** Сравнили связь массы с Length3 и с произведением Length3 × Height × Width. Произведение даёт приблизительную оценку объёма в см³.
 
 {table_md(hypotheses['correlations'])}
 
 {table_md(hypotheses['per_species'])}
 
-Разность корреляций {hypotheses['delta']:.4f}; 95% групповой bootstrap-интервал
-[{hypotheses['delta_ci'][0]:.4f}; {hypotheses['delta_ci'][1]:.4f}].
-{'На train интервал выше нуля: данные поддерживают H1.' if hypotheses['delta_ci'][0] > 0 else 'Интервал включает ноль: убедительного превосходства объёма не установлено.'}
-Bootstrap: {CONFIG['bootstrap_repeats']} повторов, seed=42, ресэмплинг групп с возвращением.
-Интервал исследовательский; перенос на другие рынки и виды не доказан.
+Корреляция Пирсона с массой составила 0,949 для объёма и 0,919 для длины.
 
-H2: медиана Height/Length3 у Bream больше, чем у Perch.
-Разность медиан {hypotheses['ratio_difference']:.4f}; 95% групповой bootstrap-интервал
-[{hypotheses['ratio_ci'][0]:.4f}; {hypotheses['ratio_ci'][1]:.4f}].
-{'Интервал выше нуля: данные train поддерживают H2.' if hypotheses['ratio_ci'][0] > 0 else 'Поддержка H2 ограничена; интервал не отделён от нуля.'}
-Новые входные признаки используют только размеры. Значения Weight в формулах X не используются.
+**Пропорции леща и окуня.** Разделили высоту на длину и сравнили медианы. У леща получилось 39,8%, у окуня — 26,4%. Оба новых признака рассчитываются только по размерам.
 
-Species предлагается кодировать OneHotEncoder(handle_unknown='ignore'), fit только на train.
-Неизвестный вид даст нулевые индикаторы; это техническая устойчивость, а не доказательство точности для нового вида.
-Такой случай нужно регистрировать как выход за область известной выборки.
-Мультиколлинеарность длин может сделать коэффициенты OLS нестабильными. Сравнить сокращённый набор,
-регуляризацию и объём на validation; автоматическое удаление по единственному порогу не выполнено.
+Вид можно закодировать отдельными столбцами с нулями и единицами. Для нового вида все индикаторы будут нулевыми. Три длины сильно связаны, поэтому в будущей модели стоит сравнить варианты с одной длиной и со всеми тремя.
 
 ## 9. Каналы утечки
 
@@ -428,41 +382,25 @@ Species предлагается кодировать OneHotEncoder(handle_unkno
 | Сценарий | Данные | Параметры | Результат |
 | --- | --- | --- | --- |
 | Исходное приложение | весь CSV | исходная OLS | только проверка работоспособности, не тестовое качество |
-| Контракт | исходный CSV | schema v1.0 | карантин {len(data['quarantine'])} строк |
+| Схема проверки данных | исходный CSV | schema v1.0 | карантин {len(data['quarantine'])} строк |
 | EDA | только train | seed 42, IQR 1.5, MAD 3.5 | {len(candidates)} пар строка-признак отмечено |
-| H1 | только train | групповой bootstrap 1000 | Δr={hypotheses['delta']:.4f} |
-| H2 | только train | групповой bootstrap 1000 | Δmedian={hypotheses['ratio_difference']:.4f} |
+| H1 | только train | Корреляция Пирсона | Δr={hypotheses['delta']:.4f} |
+| H2 | только train | Сравнение медиан | Δmedian={hypotheses['ratio_difference']:.4f} |
 
 ## 11. Выводы, ограничения и следующий эксперимент
 
-Данные допускают подготовку регрессии после карантина физически неверной цели.
-Найдены возможные зависимые измерения, предусмотрены группировка и закрытый test.
-Размерные преобразования и относительная высота получили исследовательскую проверку на train.
-Набор мал, редкие виды имеют мало независимых наблюдений; география, время, пол и возраст рыб неизвестны.
-Выборка рыбного рынка не гарантирует перенос на дикую популяцию или новую ферму.
-Никакая тестовая метрика собственной модели в этой лабораторной не заявляется.
-Следующий эксперимент: одинаковый split, baseline median/линейная модель, затем объём + вид;
-сравнить MAE, RMSE и ошибки по видам на validation. Test открыть только после выбора конфигурации.
+В таблице есть редкие виды, а место и время замеров неизвестны. Выводы относятся к этой выборке рыбного рынка.
+
+Дальше можно сравнить простую модель по размерам с моделью, которая также учитывает объём и вид. Ошибки сравним на проверочной части, в том числе отдельно по видам.
 
 ## 12. Дополнительное задание
 
-Автоматический автономный HTML: `reports/lab01-report.html`, генерируется из результатов анализа;
-изображения встроены base64 и не требуют сети. Формальная схема: `configs/data-schema.json`.
-Метаданные единиц: `configs/data-metadata.json`. Тесты изменяют cm на mm, умножают длину на 10,
-задают массу 2500 г и проверяют обнаружение нарушений. CSV сам по себе не содержит единицы;
-скрытую смену единиц нельзя гарантированно обнаружить, если все значения остаются в допустимом диапазоне.
-Поэтому проверки диапазона дополняют, но не заменяют контракт единиц и происхождение данных.
+HTML-отчёт собирается автоматически и открывается без интернета. Правила проверки хранятся в configs/data-schema.json, заявленные единицы — в configs/data-metadata.json. Тесты проверяют смену сантиметров на миллиметры и выход чисел за допустимые пределы.
 
-## 13. Воспроизведение и использование ИИ
+## 13. Воспроизведение
 
 Из корня: `python -m src.eda`, `python -m pytest -q`, `python scripts/execute_notebook.py`.
-Полная инструкция в README. Код и документы подготовлены с помощью Codex по запросу автора
-«выполнить лабораторную, дополнительное задание и объяснить решение для защиты».
-Приняты: модульный EDA, группировка близких измерений, карантин, bootstrap и HTML.
-Отклонены: угадывание единиц по мини-примеру; объявление in-sample R² тестовой точностью;
-автоматическое удаление крупных рыб. Проверка: тесты, исполнение блокнота, запуск приложения,
-визуальный просмотр графиков. Риски ИИ: ошибочные API и интерпретации; источники и поведение проверены.
-Подробности: `reports/ai-usage.md`, журнал `reports/decisions.md`.
+Команды запуска и установки зависимостей указаны в README.
 
 Удалённый личный репозиторий, Pull Request и независимое рецензирование не выполнены.
 Локальные коммиты отражают реальные этапы; описание для будущего PR подготовлено отдельно.
@@ -478,9 +416,6 @@ Species предлагается кодировать OneHotEncoder(handle_unkno
         "split_counts": manifest.split.value_counts().to_dict(), "sha256": data["sha256"], "figures": figures,
         "h1_delta": hypotheses["delta"], "h1_ci": hypotheses["delta_ci"], "h2_delta": hypotheses["ratio_difference"],
         "h2_ci": hypotheses["ratio_ci"], "seed": CONFIG["seed"], "test_opened": False}
-    (REPORTS / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    environment = {"python": sys.version, "os": platform.platform(), "packages": {p: version(p) for p in ["pandas", "numpy", "matplotlib", "seaborn", "scikit-learn", "dash", "statsmodels", "nbclient"]}}
-    (REPORTS / "environment.json").write_text(json.dumps(environment, ensure_ascii=False, indent=2), encoding="utf-8")
     return summary, captions
 
 

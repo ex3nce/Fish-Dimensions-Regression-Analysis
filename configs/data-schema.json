@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "description": "Контракт конкретного учебного Fish Market, не универсальные пределы для всех рыб. Верхние границы — консервативные инженерные ограничения; менять только с обоснованием и новой версией схемы.",
+  "description": "Схема проверки данных для учебного набора Fish Market, не универсальные пределы для всех рыб. Верхние границы — консервативные инженерные ограничения; менять только с обоснованием и новой версией схемы.",
   "columns": {
     "Species": {"type": "category", "unit": null, "nullable": false, "values": ["Bream", "Roach", "Whitefish", "Parkki", "Perch", "Pike", "Smelt"]},
     "Weight": {"type": "number", "unit": "g", "nullable": false, "min_exclusive": 0, "max": 2000},

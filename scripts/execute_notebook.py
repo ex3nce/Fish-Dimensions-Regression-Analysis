@@ -30,5 +30,4 @@ code_cells = [c for c in notebook.cells if c.cell_type == "code"]
 assert all(c.execution_count is not None for c in code_cells)
 assert not any(o.output_type == "error" for c in code_cells for o in c.outputs)
 result = {"new_kernel": True, "python": sys.version, "code_cells": len(code_cells), "errors": 0, "duration_seconds": round(time.perf_counter()-started, 2)}
-(root / "reports/notebook-verification.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps(result, ensure_ascii=False, indent=2))

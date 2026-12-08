@@ -1,52 +1,52 @@
-"""Проверки контрактов и утечек на маленьких фиксированных примерах."""
+"""Проверки данных по схеме и утечек на маленьких фиксированных примерах."""
 import copy
 import numpy as np
 import pandas as pd
-from src.data_checks import ROOT, load_json, validate_contract, split_groups, near_groups, outlier_scores
+from src.data_checks import ROOT, load_json, validate_data_schema, split_groups, near_groups, outlier_scores
 
 
 def valid_example():
     return pd.DataFrame({"Species": ["Bream"], "Weight": [242.0], "Length1": [23.2], "Length2": [25.4], "Length3": [30.0], "Height": [11.52], "Width": [4.02]})
 
 
-def test_valid_contract():
-    assert validate_contract(valid_example()) == []
+def test_valid_data_schema():
+    assert validate_data_schema(valid_example()) == []
 
 
 def test_changed_units_detected():
     metadata = copy.deepcopy(load_json("data-metadata.json"))
     metadata["units"]["Length3"] = "mm"
-    errors = validate_contract(valid_example(), metadata)
+    errors = validate_data_schema(valid_example(), metadata)
     assert any(e["field"] == "Length3" and e["rule"] == "unit" for e in errors)
 
 
 def test_silent_cm_to_mm_conversion_detected_by_range():
     df = valid_example()
     df["Length3"] *= 10
-    errors = validate_contract(df)
+    errors = validate_data_schema(df)
     assert any(e["field"] == "Length3" and e["rule"] == "range_or_category" for e in errors)
 
 
 def test_weight_range_detected():
     df = valid_example()
     df["Weight"] = 2500
-    assert any(e["field"] == "Weight" for e in validate_contract(df))
+    assert any(e["field"] == "Weight" for e in validate_data_schema(df))
 
 
 def test_zero_missing_infinity_and_dtype_detected():
     for value in [0.0, -1.0, np.inf, np.nan]:
         df = valid_example()
         df["Weight"] = value
-        assert any(e["field"] == "Weight" for e in validate_contract(df))
+        assert any(e["field"] == "Weight" for e in validate_data_schema(df))
     df = valid_example()
     df["Length1"] = "23 cm"
-    assert any(e["rule"] == "dtype" for e in validate_contract(df))
+    assert any(e["rule"] == "dtype" for e in validate_data_schema(df))
 
 
 def test_geometry_violation_detected():
     df = valid_example()
     df["Length1"] = 40
-    assert any(e["rule"] == "relations" for e in validate_contract(df))
+    assert any(e["rule"] == "relations" for e in validate_data_schema(df))
 
 
 def test_split_deterministic_disjoint_and_covers_data():
